@@ -1146,6 +1146,23 @@ function goToFinale() {
   }, 640);
 }
 
+// Back arrow on the final page: return to the last chapter exactly as she left it
+function backFromFinale() {
+  const overlay = $("pageTurn");
+  const inner = $("pageTurnInner");
+  overlay.style.display = "block";
+  inner.style.animation = "none";
+  void inner.offsetWidth;
+  inner.style.animation =
+    "pageTurnAnim 0.6s cubic-bezier(.77,0,.18,1) forwards";
+  setTimeout(() => {
+    $("finale").classList.remove("active");
+    $("storybook").classList.add("active");
+    overlay.style.display = "none";
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, 640);
+}
+
 function openGarden() {
   const frame = $("gardenFrame");
   if (!frame.getAttribute("src")) frame.setAttribute("src", "garden.html");
@@ -1160,8 +1177,11 @@ function closeGarden() {
   $("gardenFrame").removeAttribute("src"); // stops the garden animation
 }
 function initFinale() {
+  const landingOpen = $("landingOpenBtn");
+  if (landingOpen) landingOpen.addEventListener("click", openGarden);
   $("openGardenBtn").addEventListener("click", openGarden);
   $("gardenBack").addEventListener("click", closeGarden);
+  $("finaleBack").addEventListener("click", backFromFinale);
 }
 
 // ===================== FIREWORKS =====================
