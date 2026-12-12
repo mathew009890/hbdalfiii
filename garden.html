@@ -91,7 +91,8 @@
         display: none;
       }
       #cx,
-      #cn {
+      #cn,
+      #cyes {
         margin-top: 18px;
         background: none;
         border: 1px solid rgba(255, 217, 160, 0.5);
@@ -101,8 +102,60 @@
         font: inherit;
         cursor: pointer;
       }
-      #cn {
+      #cn,
+      #cyes {
         margin-right: 8px;
+      }
+      #cyes {
+        background: rgba(255, 182, 208, 0.18);
+        border-color: rgba(255, 182, 208, 0.7);
+        color: #ffd6e6;
+      }
+      #seatUI {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+        display: none;
+        opacity: 0;
+        z-index: 5;
+        text-align: center;
+        pointer-events: none;
+      }
+      #seatUI button {
+        pointer-events: auto;
+        margin: 0 4px;
+        min-width: 44px;
+        background: rgba(10, 8, 30, 0.55);
+        border: 1px solid rgba(255, 217, 160, 0.5);
+        color: var(--gold);
+        padding: 8px 18px;
+        border-radius: 99px;
+        font: inherit;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+      }
+      #seatUI small {
+        display: block;
+        margin-top: 10px;
+        font-size: 13px;
+        opacity: 0.75;
+        text-shadow: 0 1px 6px #000;
+      }
+      #toast {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(env(safe-area-inset-top, 0px) + 28px);
+        text-align: center;
+        font-size: 18px;
+        font-style: italic;
+        color: #fff3e6;
+        text-shadow: 0 2px 12px #000;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 6;
+        padding: 0 20px;
       }
       #card.boy {
         place-items: end center;
@@ -138,9 +191,15 @@
         <div id="cm"></div>
         <img id="cp" alt="" /><button id="cn" style="display: none">
           Next ›</button
+        ><button id="cyes" style="display: none">Yes, let's sit 🌸</button
         ><button id="cx">Close</button>
       </div>
     </div>
+    <div id="seatUI">
+      <button id="stand">Stand up</button>
+      <small>Drag to go around them · scroll or pinch to zoom</small>
+    </div>
+    <div id="toast"></div>
     <div id="intro"><div id="seed"></div></div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
@@ -614,12 +673,59 @@
           "uniform float uT;\n" +
           s.vertexShader.replace(
             "#include <begin_vertex>",
-            "#include <begin_vertex>\ntransformed.x+=sin(uT*1.6+instanceMatrix[3].x*1.3+instanceMatrix[3].z)*.14*position.y*position.y;",
+            "#include <begin_vertex>\ntransformed.x+=sin(uT*1.6+instanceMatrix[3].x*1.3+instanceMatrix[3].z)*.22*position.y*position.y;",
           );
       };
-      const gg = new THREE.ConeGeometry(0.025, 1, 3, 1, true);
-      gg.translate(0, 0.5, 0);
-      const GN = 4500,
+      /* grass tuft: several thin, tapered, curved blades */
+      const gg = (() => {
+        const pos = [],
+          col = [],
+          idx = [],
+          SEG = 5,
+          BL = 6;
+        let vi = 0;
+        for (let b = 0; b < BL; b++) {
+          const ang = Math.random() * 6.283,
+            off = Math.random() * 0.05,
+            ox = Math.cos(ang) * off,
+            oz = Math.sin(ang) * off,
+            face = Math.random() * 6.283,
+            fx = Math.cos(face),
+            fz = Math.sin(face),
+            lean = ang + (Math.random() - 0.5) * 0.8,
+            lx = Math.cos(lean),
+            lz = Math.sin(lean),
+            h = 0.55 + Math.random() * 0.45,
+            w = 0.012 + Math.random() * 0.006,
+            bend = 0.12 + Math.random() * 0.28;
+          for (let k = 0; k <= SEG; k++) {
+            const t = k / SEG,
+              y = t * h,
+              wd = w * (1 - Math.pow(t, 1.6)) * (k === SEG ? 0 : 1),
+              d = bend * t * t,
+              cx = ox + lx * d,
+              cz = oz + lz * d,
+              g = 0.45 + 0.55 * t;
+            pos.push(cx - fx * wd, y, cz - fz * wd);
+            pos.push(cx + fx * wd, y, cz + fz * wd);
+            col.push(0.55 * g + 0.2, 0.7 * g + 0.25, 0.5 * g + 0.15);
+            col.push(0.55 * g + 0.2, 0.7 * g + 0.25, 0.5 * g + 0.15);
+            if (k < SEG) {
+              const a = vi + k * 2;
+              idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+            }
+          }
+          vi += (SEG + 1) * 2;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+      })();
+      GM.vertexColors = true;
+      const GN = 3500,
         grass = new THREE.InstancedMesh(gg, GM, GN),
         dm = new THREE.Object3D(),
         gc = new THREE.Color();
@@ -628,13 +734,13 @@
           ga_ = Math.random() * 6.28;
         dm.position.set(Math.cos(ga_) * gr_, 0, Math.sin(ga_) * gr_);
         dm.rotation.y = Math.random() * 6;
-        dm.scale.set(1, 0.06 + Math.random() * 0.1, 1);
+        dm.scale.set(1, 0.14 + Math.random() * 0.2, 1);
         dm.updateMatrix();
         grass.setMatrixAt(i, dm.matrix);
         gc.setHSL(
-          0.27 + Math.random() * 0.08,
-          0.45,
-          0.22 + Math.random() * 0.12,
+          0.25 + Math.random() * 0.09,
+          0.55,
+          0.3 + Math.random() * 0.14,
         );
         grass.setColorAt(i, gc);
       }
@@ -992,6 +1098,202 @@
         boyG.userData.hint = hint;
       }
       S.add(boyG);
+      /* ---------- her: appears on the bench when she says yes ---------- */
+      const girlG = new THREE.Group(),
+        girlB = new THREE.Group(),
+        girlMats = [],
+        seatPos = new THREE.Vector3(),
+        seatTgt = new THREE.Vector3(),
+        ptrs = new Map();
+      let girlHere = false,
+        seated = false,
+        seatYaw = 0,
+        seatPitch = 0,
+        seatFov = 62,
+        seatFovT = 62,
+        seatDist = 3,
+        seatDistT = 3,
+        pinchD = 0;
+      const vk = { k: 0 };
+      girlB.position.set(0.45, 0, 0);
+      girlG.add(girlB);
+      girlG.visible = false;
+      {
+        const mk = (o) => {
+          const m = new THREE.MeshStandardMaterial(
+            Object.assign({ transparent: true, opacity: 0 }, o),
+          );
+          girlMats.push(m);
+          return m;
+        };
+        const SKg = mk({ color: 0xf3c9ac, roughness: 0.7, emissive: 0x2a1a10 }),
+          DR = mk({ color: 0xff9ec4, roughness: 0.7, emissive: 0x4a1830 }),
+          HRg = mk({ color: 0x1a0f12, roughness: 0.55, emissive: 0x080405 }),
+          SOg = mk({ color: 0xf5e6f0, roughness: 0.7, emissive: 0x201820 }),
+          BWm = mk({ color: 0xff5c9a, roughness: 0.5, emissive: 0x601030 });
+        const add = (g, m, x, y, z, parent = girlB) => {
+          const o = new THREE.Mesh(g, m);
+          o.position.set(x, y, z);
+          parent.add(o);
+          return o;
+        };
+        /* dress: lap + front of skirt + bodice */
+        add(new THREE.CylinderGeometry(0.17, 0.23, 0.14, 14), DR, 0, 0.55, 0.02);
+        add(new THREE.BoxGeometry(0.34, 0.09, 0.36), DR, 0, 0.53, 0.2);
+        add(new THREE.CylinderGeometry(0.11, 0.16, 0.44, 12), DR, 0, 0.74, 0);
+        /* legs + shoes */
+        [-0.07, 0.07].forEach((x) => {
+          girlB.add(
+            limb(
+              new THREE.Vector3(x, 0.46, 0.34),
+              new THREE.Vector3(x, 0.09, 0.37),
+              0.036,
+              0.03,
+              SKg,
+            ),
+          );
+          add(new THREE.BoxGeometry(0.09, 0.05, 0.14), SOg, x, 0.04, 0.41);
+        });
+        /* arms resting on her lap */
+        [-1, 1].forEach((k) =>
+          girlB.add(
+            limb(
+              new THREE.Vector3(k * 0.15, 0.93, 0),
+              new THREE.Vector3(k * 0.07, 0.6, 0.2),
+              0.035,
+              0.03,
+              SKg,
+            ),
+          ),
+        );
+        /* long hair behind her */
+        add(new THREE.CylinderGeometry(0.115, 0.07, 0.46, 10), HRg, 0, 0.88, -0.1);
+        /* head group (can turn a little) */
+        const headG = new THREE.Group();
+        headG.position.set(0, 1.0, 0);
+        girlB.add(headG);
+        girlB.userData.head = headG;
+        add(new THREE.SphereGeometry(0.105, 14, 12), SKg, 0, 0.08, 0.01, headG);
+        const hr = add(
+          new THREE.SphereGeometry(0.122, 14, 12),
+          HRg,
+          0,
+          0.11,
+          -0.015,
+          headG,
+        );
+        hr.scale.set(1, 0.95, 1.02);
+        /* little pink bow */
+        [-1, 1].forEach((k) => {
+          const w = add(
+            new THREE.SphereGeometry(0.035, 8, 8),
+            BWm,
+            0.085 + k * 0.035,
+            0.17,
+            0.03,
+            headG,
+          );
+          w.scale.set(1.5, 1, 0.6);
+          w.rotation.z = k * 0.5;
+        });
+        add(new THREE.SphereGeometry(0.02, 8, 8), BWm, 0.085, 0.17, 0.035, headG);
+        /* sparkle that flashes when she appears */
+        const gl = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: GT,
+            color: 0xffb6d0,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            opacity: 0,
+          }),
+        );
+        gl.position.set(0, 0.8, 0.05);
+        gl.scale.set(1.6, 1.6, 1);
+        girlB.add(gl);
+        girlB.userData.glow = gl;
+      }
+      S.add(girlG);
+      function toast(msg) {
+        const t = $("toast");
+        t.textContent = msg;
+        gsap.killTweensOf(t);
+        gsap.fromTo(t, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.6 });
+        gsap.to(t, { opacity: 0, delay: 3.2, duration: 1 });
+      }
+      function summonGirl() {
+        if (girlHere) return;
+        girlHere = true;
+        girlG.visible = true;
+        const gl = girlB.userData.glow;
+        girlB.position.y = -0.25;
+        gsap.to(girlMats, { opacity: 1, duration: 1.8, ease: "power1.out" });
+        gsap.to(girlB.position, { y: 0, duration: 1.8, ease: "power2.out" });
+        gsap.fromTo(
+          gl.material,
+          { opacity: 0.95 },
+          { opacity: 0, duration: 2.6, ease: "power2.out" },
+        );
+        gsap.fromTo(
+          gl.scale,
+          { x: 0.6, y: 0.6 },
+          { x: 2.2, y: 2.2, duration: 2.6, ease: "power2.out" },
+        );
+        gsap.delayedCall(2, () =>
+          girlMats.forEach((m) => {
+            m.transparent = false;
+            m.needsUpdate = true;
+          }),
+        );
+      }
+      /* the seat: slightly behind and above the two of them, looking out at the garden */
+      function seatWorld() {
+        return boyG.localToWorld(seatPos.set(0.22, 0.95, 0));
+      }
+      function seatReset() {
+        boyG.updateMatrixWorld(true);
+        const c = seatWorld(),
+          d = tmpL.copy(C.position).sub(c);
+        seatDist = seatDistT = d.length();
+        seatYaw = Math.atan2(d.x, d.z);
+        seatPitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), 0.03, 1.4);
+      }
+      function enterSeat() {
+        if (seated) return;
+        seated = true;
+        boyOpen = false;
+        seatReset();
+        seatFov = seatFovT = baseFov;
+        gsap.to(vk, {
+          k: 1,
+          duration: 1.2,
+          ease: "power2.inOut",
+          onComplete: () => {
+            gsap.killTweensOf(foc);
+            foc.k = 0;
+          },
+        });
+        const ui = $("seatUI");
+        ui.style.display = "block";
+        gsap.to(ui, { opacity: 1, duration: 0.8, delay: 0.8 });
+        gsap.delayedCall(1.2, () => toast("Drag to go around them 🌙"));
+      }
+      function exitSeat() {
+        if (!seated) return;
+        foc.k = 1; /* invisible: the seat view still covers the camera */
+        gsap.to($("seatUI"), {
+          opacity: 0,
+          duration: 0.4,
+          onComplete: () => ($("seatUI").style.display = "none"),
+        });
+        gsap.to(foc, { k: 0, duration: 1.8, ease: "power2.inOut" });
+        gsap.to(vk, {
+          k: 0,
+          duration: 1.8,
+          ease: "power2.inOut",
+          onComplete: () => (seated = false),
+        });
+      }
       const BM = CFG.boyMsgs;
       function openBoy() {
         if (boyOpen) return;
@@ -1006,6 +1308,8 @@
           $("cp").style.display = "none";
           $("cn").style.display = "inline-block";
           $("cn").textContent = "Next ›";
+          $("cyes").style.display = "none";
+          $("cx").textContent = "Close";
           $("cm").textContent = BM[0];
           c.style.display = "grid";
           gsap.fromTo(
@@ -1019,6 +1323,8 @@
         $("card").style.display = "none";
         $("card").classList.remove("boy");
         $("cn").style.display = "none";
+        $("cyes").style.display = "none";
+        $("cx").textContent = "Close";
         if (boyOpen) {
           boyOpen = false;
           gsap.to(foc, { k: 0, duration: 1.3, ease: "power2.inOut" });
@@ -1149,7 +1455,8 @@
       const baseP = new THREE.Vector3(),
         look = new THREE.Vector3(0, 1.9, 0),
         mouse = { x: 0 };
-      let sc = 0.2;
+      let sc = 0.2,
+        baseFov = 50;
       function layout() {
         const w = innerWidth,
           h = innerHeight,
@@ -1157,7 +1464,8 @@
           port = a < 0.9;
         R.setSize(w, h);
         C.aspect = a;
-        C.fov = port ? 55 : 50;
+        baseFov = port ? 55 : 50;
+        C.fov = baseFov;
         C.updateProjectionMatrix();
         baseP.set(0, port ? 3.6 : 3.2, port ? 10 : 9.5);
         const cf = port ? 0.3 : 0.5;
@@ -1198,6 +1506,9 @@
           boyG.position.set(bx, 0, bz);
           boyG.rotation.y = rot;
           boyG.scale.setScalar(sc2);
+          girlG.position.copy(boyG.position);
+          girlG.rotation.y = rot;
+          girlG.scale.setScalar(sc2);
         }
       }
       addEventListener("resize", layout);
@@ -1228,16 +1539,23 @@
       });
       cv.addEventListener("pointerup", (e) => {
         drag = null;
+        if (seated) return;
         if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8)
           return;
         if (!boyOpen && hitBoy(e)) {
-          openBoy();
+          /* after she has sat with him once, tapping him goes straight back to the bench view */
+          if (girlHere) enterSeat();
+          else openBoy();
           return;
         }
         const i = pick(e);
         if (state.g > 0.95 && MO >= 1 && hitMain(e)) burst();
       });
       cv.addEventListener("pointermove", (e) => {
+        if (seated) {
+          seatMove(e);
+          return;
+        }
         if (drag) {
           yaw -= (e.clientX - drag.x) * 0.006;
           pitch = clamp(pitch + (e.clientY - drag.y) * 0.02, -1.5, 9);
@@ -1246,6 +1564,10 @@
         } else cv.style.cursor = hitMain(e) || hitBoy(e) ? "pointer" : "grab";
       });
       cv.addEventListener("wheel", (e) => {
+        if (seated) {
+          seatDistT = clamp(seatDistT * (1 + e.deltaY * 0.001), 0.9, 16);
+          return;
+        }
         zoom = clamp(zoom + e.deltaY * 0.001, 0.6, 1.4);
       });
       function show(y) {
@@ -1269,11 +1591,78 @@
         if (e.target === $("card")) closeCard();
       };
       $("cn").onclick = () => {
-        boyI = (boyI + 1) % BM.length;
+        if (boyI >= BM.length - 1) {
+          askSit();
+          return;
+        }
+        boyI++;
         $("cm").textContent = BM[boyI];
-        $("cn").textContent = boyI === BM.length - 1 ? "Again ↺" : "Next ›";
+        $("cn").textContent = "Next ›";
         gsap.fromTo("#cm", { opacity: 0 }, { opacity: 1, duration: 0.5 });
       };
+      function askSit() {
+        boyI = BM.length;
+        $("cm").textContent = girlHere
+          ? "Come, sit with me again and watch the garden for a while?"
+          : "Would you like to sit here with me for a moment, and enjoy the view?";
+        $("cn").style.display = "none";
+        $("cyes").style.display = "inline-block";
+        $("cx").textContent = "Maybe later";
+        gsap.fromTo("#cm", { opacity: 0 }, { opacity: 1, duration: 0.5 });
+      }
+      $("cyes").onclick = () => {
+        $("card").style.display = "none";
+        $("card").classList.remove("boy");
+        $("cyes").style.display = "none";
+        $("cx").textContent = "Close";
+        if (girlHere) enterSeat();
+        else {
+          toast("She came and sat beside him 🌸");
+          summonGirl();
+          gsap.delayedCall(3.2, enterSeat);
+        }
+      };
+      /* seated view: look around, pinch / scroll zoom */
+      function seatMove(e) {
+        if (ptrs.has(e.pointerId))
+          ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (ptrs.size >= 2) {
+          const [a, b] = [...ptrs.values()],
+            d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (pinchD > 0) seatDistT = clamp((seatDistT * pinchD) / d, 0.9, 16);
+          pinchD = d;
+          drag = null;
+          return;
+        }
+        pinchD = 0;
+        if (drag) {
+          seatYaw -= (e.clientX - drag.x) * 0.006;
+          seatPitch = clamp(seatPitch + (e.clientY - drag.y) * 0.005, 0.03, 1.4);
+          drag = { x: e.clientX, y: e.clientY };
+          cv.style.cursor = "grabbing";
+        } else cv.style.cursor = "grab";
+      }
+      cv.addEventListener("pointerdown", (e) =>
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }),
+      );
+      ["pointerup", "pointercancel"].forEach((n) =>
+        cv.addEventListener(n, (e) => {
+          ptrs.delete(e.pointerId);
+          pinchD = 0;
+        }),
+      );
+      $("stand").onclick = exitSeat;
+      addEventListener("keydown", (e) => {
+        if (!seated) return;
+        const k = 0.08;
+        if (e.key === "ArrowLeft") seatYaw += k;
+        else if (e.key === "ArrowRight") seatYaw -= k;
+        else if (e.key === "ArrowUp") seatPitch = clamp(seatPitch + k, 0.03, 1.4);
+        else if (e.key === "ArrowDown") seatPitch = clamp(seatPitch - k, 0.03, 1.4);
+        else if (e.key === "+" || e.key === "=") seatDistT = clamp(seatDistT * 0.85, 0.9, 16);
+        else if (e.key === "-") seatDistT = clamp(seatDistT * 1.18, 0.9, 16);
+        else if (e.key === "Escape") exitSeat();
+      });
 
       /* falling petals (same petal geometry + material), lanterns, shooting star */
       const PN = 70,
@@ -1496,7 +1885,8 @@
           halo.material.opacity > 0 ? 0.55 + 0.35 * Math.sin(t * 2) : 0;
         drift(flies, t, 1);
         drift(dust, t * 0.5, 1.6);
-        boyG.userData.hint.material.opacity = 0.35 + 0.3 * Math.sin(t * 2.2);
+        boyG.userData.hint.material.opacity = (1 - vk.k) * (0.35 + 0.3 * Math.sin(t * 2.2));
+        if (girlHere) girlB.userData.head.rotation.y = -0.28 + Math.sin(t * 0.6) * 0.1;
         boyG.userData.hint.position.y = 1.5 + Math.sin(t * 1.6) * 0.05;
         lotusL.forEach((o, i) => {
           o.position.y = o.userData.y + Math.sin(t * 1.1 + i) * 0.02;
@@ -1520,8 +1910,26 @@
           tmpT.y += 0.4;
           C.position.lerp(tmpT, fk);
           tmpL.copy(look).lerp(tmpH, fk);
-          C.lookAt(tmpL);
-        } else C.lookAt(look);
+        } else tmpL.copy(look);
+        const sk = ease(vk.k);
+        if (sk > 0) {
+          seatDist += (seatDistT - seatDist) * Math.min(1, dt * 8);
+          boyG.updateMatrixWorld(true);
+          const ctr = seatWorld(),
+            cp = Math.cos(seatPitch);
+          seatTgt
+            .set(Math.sin(seatYaw) * cp, Math.sin(seatPitch), Math.cos(seatYaw) * cp)
+            .multiplyScalar(seatDist)
+            .add(ctr);
+          C.position.lerp(seatTgt, sk);
+          tmpL.lerp(ctr, sk);
+        }
+        C.lookAt(tmpL);
+        const nf = lerp(baseFov, seatFov, sk);
+        if (Math.abs(C.fov - nf) > 0.01) {
+          C.fov = nf;
+          C.updateProjectionMatrix();
+        }
         R.render(S, C);
       });
     </script>
