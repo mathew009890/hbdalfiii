@@ -144,8 +144,8 @@ function restartJourney() {
   candleAreaReset.style.opacity = "";
   candleAreaReset.style.transition = "";
   $("candleFlame").classList.remove("lit");
+  if (window.Cake3D && Cake3D.ready) Cake3D.reset();
   $("candleHint").textContent = "Tap to light • Swipe up to blow out";
-  $("cakeSmile").style.display = "none";
   $("knifeArea").style.display = "none";
   const cakeKnife = $("cakeKnife");
   cakeKnife.style.transition = "";
@@ -228,6 +228,7 @@ function currentAge() {
 function applyAgeText(age) {
   const cakeNum = $("cakeNum");
   if (cakeNum) cakeNum.textContent = age;
+  if (window.Cake3D && Cake3D.ready) Cake3D.setAge(age);
 
   const ageIntro = $("ageYearsText");
   if (ageIntro) ageIntro.textContent = age;
@@ -852,7 +853,6 @@ function buildChapter4() {
   const flame = $("candleFlame");
   const candleHint = $("candleHint");
   const knifeArea = $("knifeArea");
-  const cakeSmile = $("cakeSmile");
   const goldenMsg = $("goldenMessage");
   const ch4Next = $("ch4Next");
   const confettiLayer = $("confettiLayer");
@@ -880,19 +880,42 @@ function buildChapter4() {
     confettiLayer.appendChild(c);
   }
 
+  // 3D cake (falls back to the old SVG cake if WebGL isn't available)
+  const cakeStageEl = $("cakeStage");
+  if (window.Cake3D && $("cake3d")) {
+    if (Cake3D.ready) Cake3D.resize();
+    else {
+      cakeStageEl.classList.add("is3d");
+      const ok = Cake3D.init($("cake3d"), {
+        mobile: IS_MOBILE,
+        age: STATE.turningAge || 20,
+      });
+      if (!ok) cakeStageEl.classList.remove("is3d");
+    }
+  }
+
   // Everything below is wired up once; revisiting the chapter must not stack listeners
   if (STATE.ch4Ready) return;
   STATE.ch4Ready = true;
 
   // Candle tap
-  candleContainer.addEventListener("click", function () {
-    if (!STATE.candleLit) {
-      STATE.candleLit = true;
-      flame.classList.add("lit");
-      candleHint.textContent = "Now swipe up on the flame to blow it out!";
-      showToast("Candle lit! Swipe up to blow it out");
-    }
-  });
+  function lightCandle() {
+    if (STATE.candleLit) return;
+    STATE.candleLit = true;
+    flame.classList.add("lit");
+    if (window.Cake3D && Cake3D.ready) Cake3D.setCandlesLit(true);
+    candleHint.textContent = "Now swipe up on the flame to blow it out!";
+    showToast("Candle lit! Swipe up to blow it out");
+  }
+  candleContainer.addEventListener("click", lightCandle);
+  // 3D cake: tap a candle to light it, swipe up on it to blow out
+  if (window.Cake3D) {
+    Cake3D.onCandleTap = lightCandle;
+    Cake3D.onCandleSwipeUp = function () {
+      if (STATE.candleLit && !STATE.candleBlown) blowCandle();
+      else if (!STATE.candleLit) showToast("Tap a candle to light it first");
+    };
+  }
 
   // Swipe up to blow candle
   candleContainer.addEventListener("touchstart", (e) => {
@@ -915,6 +938,7 @@ function buildChapter4() {
   function blowCandle() {
     STATE.candleBlown = true;
     flame.classList.remove("lit");
+    if (window.Cake3D && Cake3D.ready) Cake3D.blowOut();
     candleContainer.classList.add("blown");
     candleHint.textContent = "You blew it out! Make a wish, Alfiya!";
     showToast("Yay! Make a wish!");
@@ -937,15 +961,47 @@ function buildChapter4() {
       setTimeout(() => s.remove(), 2000);
     }
 
-    cakeSmile.style.display = "block";
-    cakeSmile.style.animation = "fadeIn 0.5s ease";
-
     setTimeout(() => {
+      if (window.Cake3D && Cake3D.ready) {
+        startInteractiveCut();
+        return;
+      }
       knifeArea.style.display = "block";
       knifeArea.style.animation = "fadeIn 0.6s ease";
       showToast("Now drag the knife to cut the cake!");
       setupKnife();
     }, 1000);
+  }
+
+  // 3D cake: she cuts it herself - drag the knife down along each glowing line
+  function startInteractiveCut() {
+    if (STATE.cakeCut) return;
+    const stage = $("cakeContainer");
+    candleHint.textContent =
+      "Drag the knife DOWN on the cake to cut the first line";
+    showToast("Now cut the cake! Drag down on the cake");
+    Cake3D.beginCutting({
+      onStep(n) {
+        if (n === 1) {
+          candleHint.textContent = "One more cut - drag down again!";
+          showToast("One more cut!");
+        }
+      },
+      onImpact() {
+        const flash = document.createElement("div");
+        flash.className = "cake-cut-flash";
+        stage.appendChild(flash);
+        setTimeout(() => flash.remove(), 550);
+        spawnCakeCrumbs(stage);
+      },
+      onSlice() {
+        launchConfettiBurst(stage);
+      },
+      onDone() {
+        STATE.cakeCut = true;
+        afterCakeCut();
+      },
+    });
   }
 
   function setupKnife() {
@@ -1010,6 +1066,29 @@ function buildChapter4() {
     document.addEventListener("mouseup", onEnd);
   }
 
+  // After the cake is cut: fade the candle hint, show the greeting, fireworks, then the next page
+  function afterCakeCut() {
+    const candleArea = $("candleArea");
+    if (candleArea) {
+      candleArea.style.transition = "opacity .4s ease";
+      candleArea.style.opacity = "0";
+      setTimeout(() => (candleArea.style.display = "none"), 420);
+    }
+    $("knifeArea").style.display = "none";
+    showToast("The cake is cut!");
+
+    setTimeout(() => {
+      goldenMsg.style.display = "block";
+      goldenMsg.style.animation = "fadeIn 0.6s ease";
+      launchFireworks();
+
+      setTimeout(() => {
+        ch4Next.style.display = "block";
+        ch4Next.style.animation = "fadeIn 0.5s ease";
+      }, 1000);
+    }, 750);
+  }
+
   function cutCake() {
     if (STATE.cakeCut) return;
     STATE.cakeCut = true;
@@ -1020,27 +1099,7 @@ function buildChapter4() {
       playRealCut(stage);
 
       // The cut cake stays right where it is; after the slice finishes, carry on
-      setTimeout(() => {
-        const candleArea = $("candleArea");
-        if (candleArea) {
-          candleArea.style.transition = "opacity .4s ease";
-          candleArea.style.opacity = "0";
-          setTimeout(() => (candleArea.style.display = "none"), 420);
-        }
-        $("knifeArea").style.display = "none";
-        showToast("The cake is cut!");
-
-        setTimeout(() => {
-          goldenMsg.style.display = "block";
-          goldenMsg.style.animation = "fadeIn 0.6s ease";
-          launchFireworks();
-
-          setTimeout(() => {
-            ch4Next.style.display = "block";
-            ch4Next.style.animation = "fadeIn 0.5s ease";
-          }, 1000);
-        }, 750);
-      }, 2900);
+      setTimeout(afterCakeCut, 2900);
     };
 
     afterWobble();
@@ -1050,6 +1109,21 @@ function buildChapter4() {
   function playRealCut(stage) {
     const svg = $("cakeSvg");
     const candleArea = $("candleArea");
+    if (window.Cake3D && Cake3D.ready) {
+      Cake3D.cut({
+        onImpact() {
+          const flash = document.createElement("div");
+          flash.className = "cake-cut-flash";
+          stage.appendChild(flash);
+          setTimeout(() => flash.remove(), 550);
+          spawnCakeCrumbs(stage);
+        },
+        onSlice() {
+          launchConfettiBurst(stage);
+        },
+      });
+      return;
+    }
     if (candleArea) {
       candleArea.style.transition = "opacity .35s ease";
       candleArea.style.opacity = "0";
@@ -1175,7 +1249,15 @@ function closeGarden() {
   o.classList.remove("show");
   o.setAttribute("aria-hidden", "true");
   $("gardenFrame").removeAttribute("src"); // stops the garden animation
+  $("gardenBack").hidden = false;
 }
+// Saturn has its own back arrow, so hide this one while Saturn is open
+window.addEventListener("message", (e) => {
+  if (e.source !== $("gardenFrame").contentWindow) return;
+  if (e.data === "page:saturn") $("gardenBack").hidden = true;
+  if (e.data === "page:garden") $("gardenBack").hidden = false;
+});
+
 function initFinale() {
   const landingOpen = $("landingOpenBtn");
   if (landingOpen) landingOpen.addEventListener("click", openGarden);

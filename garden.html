@@ -181,6 +181,62 @@
         margin-bottom: 8px;
         font-style: normal;
       }
+      /* messages look like a plain paper letter */
+      #card > div,
+      #card.boy > div {
+        position: relative;
+        max-width: 360px;
+        padding: 30px 28px 24px;
+        text-align: left;
+        color: #3b3326;
+        font-family: Georgia, "Times New Roman", serif;
+        background: linear-gradient(#f7f1e3, #efe6d2);
+        border: none;
+        border-radius: 3px;
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+      }
+      #card #cy {
+        font-size: 30px;
+        font-weight: 400;
+        color: #7a6848;
+        margin-bottom: 4px;
+      }
+      #card #cm,
+      #card.boy #cm {
+        font-size: 17px;
+        line-height: 1.7;
+        font-style: normal;
+        letter-spacing: 0;
+        color: #3b3326;
+        margin-top: 10px;
+        text-shadow: none;
+      }
+      #card.boy #cm::before {
+        display: none;
+      }
+      #card #cp {
+        border: 6px solid #fffdf7;
+        border-radius: 2px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      }
+      #card #cx,
+      #card #cn,
+      #card #cyes,
+      #card.boy #cx,
+      #card.boy #cn,
+      #card.boy #cyes {
+        margin-top: 18px;
+        padding: 7px 18px;
+        background: none;
+        color: #5a4a30;
+        border: 1px solid rgba(90, 74, 48, 0.45);
+        border-radius: 99px;
+        text-shadow: none;
+      }
+      #card #cyes,
+      #card.boy #cyes {
+        background: rgba(90, 74, 48, 0.1);
+      }
     </style>
   </head>
   <body>
@@ -364,6 +420,146 @@
       moon.position.set(-14, 13, -30);
       S.add(moon);
 
+      /* ---------- SATURN (opposite the moon) + Titan ---------- */
+      const saturn = new THREE.Group();
+      const satBandTex = (() => {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 256;
+        const x = c.getContext("2d");
+        const bands = [
+          [0, "#8a7552"],
+          [0.06, "#b99d6c"],
+          [0.14, "#d9c08c"],
+          [0.22, "#c4a572"],
+          [0.3, "#e6d3a3"],
+          [0.38, "#b79a68"],
+          [0.45, "#dcc590"],
+          [0.52, "#f0e0b4"],
+          [0.6, "#c9ab78"],
+          [0.68, "#e2cb98"],
+          [0.76, "#b89b69"],
+          [0.85, "#d3b983"],
+          [0.93, "#a38a5e"],
+          [1, "#7e6a4a"],
+        ];
+        const g = x.createLinearGradient(0, 0, 0, 256);
+        bands.forEach((b) => g.addColorStop(b[0], b[1]));
+        x.fillStyle = g;
+        x.fillRect(0, 0, 512, 256);
+        for (let i = 0; i < 90; i++) {
+          x.fillStyle =
+            "rgba(" +
+            (i % 2 ? "255,240,200" : "90,70,40") +
+            "," +
+            (0.03 + Math.random() * 0.06) +
+            ")";
+          x.fillRect(0, Math.random() * 256, 512, 1 + Math.random() * 4);
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = THREE.RepeatWrapping;
+        return t;
+      })();
+      const satMat = new THREE.ShaderMaterial({
+        uniforms: {
+          map: { value: satBandTex },
+          off: { value: 0 },
+          sun: { value: new THREE.Vector3(-0.5, 0.45, 0.75).normalize() },
+        },
+        vertexShader:
+          "varying vec2 vUv;varying vec3 vN;void main(){vUv=uv;vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader:
+          "uniform sampler2D map;uniform float off;uniform vec3 sun;varying vec2 vUv;varying vec3 vN;void main(){vec3 c=texture2D(map,vec2(vUv.x+off,vUv.y)).rgb;float d=max(dot(normalize(vN),sun),0.);float l=.22+1.0*pow(d,.8);gl_FragColor=vec4(c*l,1.);}",
+      });
+      const satBody = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 64, 48),
+        satMat,
+      );
+      satBody.renderOrder = -1;
+      saturn.add(satBody);
+      const ringTex = (() => {
+        const c = document.createElement("canvas");
+        c.width = 1024;
+        c.height = 4;
+        const x = c.getContext("2d");
+        const segs = [
+          [0, 0.12, 0.22, "150,130,100"],
+          [0.12, 0.5, 0.88, "225,205,160"],
+          [0.5, 0.56, 0.04, "200,180,140"],
+          [0.56, 0.9, 0.62, "205,185,145"],
+          [0.9, 0.94, 0.06, "200,180,140"],
+          [0.94, 0.97, 0.3, "215,195,155"],
+        ];
+        segs.forEach((sg) => {
+          x.fillStyle = "rgba(" + sg[3] + "," + sg[2] + ")";
+          x.fillRect(sg[0] * 1024, 0, (sg[1] - sg[0]) * 1024, 4);
+        });
+        for (let i = 0; i < 260; i++) {
+          const px = Math.random() * 1024;
+          x.fillStyle =
+            "rgba(" +
+            (i % 2 ? "255,245,220" : "70,55,35") +
+            "," +
+            Math.random() * 0.14 +
+            ")";
+          x.fillRect(px, 0, 1 + Math.random() * 3, 4);
+        }
+        return new THREE.CanvasTexture(c);
+      })();
+      const ringGeo = new THREE.RingGeometry(1.32, 2.5, 160, 1);
+      {
+        const pa = ringGeo.attributes.position,
+          ua = ringGeo.attributes.uv;
+        for (let i = 0; i < pa.count; i++) {
+          const r = Math.hypot(pa.getX(i), pa.getY(i));
+          ua.setXY(i, (r - 1.32) / (2.5 - 1.32), 0.5);
+        }
+      }
+      const ring = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({
+          map: ringTex,
+          color: 0x8f8573,
+          opacity: 0.75,
+          toneMapped: false,
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      ring.rotation.x = Math.PI / 2;
+      saturn.add(ring);
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: tex((x) => {
+            const g = x.createRadialGradient(128, 128, 20, 128, 128, 128);
+            g.addColorStop(0, "rgba(255,225,160,0.12)");
+            g.addColorStop(1, "rgba(255,225,160,0)");
+            x.fillStyle = g;
+            x.fillRect(0, 0, 256, 256);
+          }),
+          fog: false,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      glow.scale.set(7.5, 7.5, 1);
+      saturn.add(glow);
+      saturn.rotation.set(0.42, 0, -0.38);
+      const satWrap = new THREE.Group();
+      satWrap.add(saturn);
+      satWrap.scale.setScalar(1.4);
+      satWrap.position.set(14, 13, 30);
+      S.add(satWrap);
+      /* Titan, the destination of Dragonfly */
+      const titan = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 24, 18),
+        new THREE.MeshBasicMaterial({ color: 0xe8a04a, fog: false }),
+      );
+      titan.renderOrder = -1;
+      saturn.add(titan);
+
       /* ---------- THE ONE FLOWER ---------- */
       function petalGeo() {
         const g = new THREE.PlaneGeometry(1, 1, 12, 14);
@@ -372,10 +568,10 @@
           col = [],
           c = new THREE.Color(),
           k = [
-            new THREE.Color(1, 0.72, 0.08),
-            new THREE.Color(1, 0.28, 0.18),
-            new THREE.Color(0.92, 0.04, 0.42),
-            new THREE.Color(0.5, 0.12, 0.9),
+            new THREE.Color(1, 0.9, 0.58),
+            new THREE.Color(0.98, 0.66, 0.7),
+            new THREE.Color(0.88, 0.3, 0.46),
+            new THREE.Color(0.66, 0.13, 0.34),
           ].map((x) => x.convertSRGBToLinear());
         for (let i = 0; i < p.count; i++) {
           let x = p.getX(i),
@@ -405,7 +601,7 @@
           vertexColors: true,
           side: THREE.DoubleSide,
           roughness: 0.45,
-          emissive: 0x220818,
+          emissive: 0x120508,
         }),
         LM = new THREE.MeshStandardMaterial({
           vertexColors: true,
@@ -472,7 +668,7 @@
       PM.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace(
           "#include <emissivemap_fragment>",
-          "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor*.25;",
+          "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor*.1;",
         );
       };
       LM.onBeforeCompile = (s) => {
@@ -513,18 +709,19 @@
           f.add(pv);
           lv.push([pv, h]);
         });
-        for (let j = 0; j < 5; j++) {
-          const n = 5 + j * 2;
+        for (let j = 0; j < 8; j++) {
+          const t = j / 7,
+            n = 5 + Math.round(t * 10);
           for (let i = 0; i < n; i++) {
             const pv = new THREE.Group(),
               p = new THREE.Mesh(PG, PM),
-              s = 0.42 + 0.15 * j;
+              s = 0.42 + 0.6 * t;
             p.scale.set(s * 1.02, s, 1);
-            p.userData = { c: 0.06 + 0.03 * j, o: 0.5 + 0.28 * j };
+            p.userData = { c: 0.06 + 0.12 * t, o: 0.5 + 1.12 * t };
             pv.rotation.y = (i / n) * Math.PI * 2 + j * 0.55;
-            pv.position.y = -j * 0.05;
+            pv.position.y = -j * 0.03;
             pv.rotation.z = Math.sin(i * 12.9 + j * 4.1) * 0.04;
-            if (j > 2 && i === 1) {
+            if (j > 4 && i === 1) {
               const d = new THREE.Mesh(DG, DM);
               d.position.set(0.1, 0.55, -0.04);
               p.add(d);
@@ -1138,7 +1335,13 @@
           return o;
         };
         /* dress: lap + front of skirt + bodice */
-        add(new THREE.CylinderGeometry(0.17, 0.23, 0.14, 14), DR, 0, 0.55, 0.02);
+        add(
+          new THREE.CylinderGeometry(0.17, 0.23, 0.14, 14),
+          DR,
+          0,
+          0.55,
+          0.02,
+        );
         add(new THREE.BoxGeometry(0.34, 0.09, 0.36), DR, 0, 0.53, 0.2);
         add(new THREE.CylinderGeometry(0.11, 0.16, 0.44, 12), DR, 0, 0.74, 0);
         /* legs + shoes */
@@ -1167,7 +1370,13 @@
           ),
         );
         /* long hair behind her */
-        add(new THREE.CylinderGeometry(0.115, 0.07, 0.46, 10), HRg, 0, 0.88, -0.1);
+        add(
+          new THREE.CylinderGeometry(0.115, 0.07, 0.46, 10),
+          HRg,
+          0,
+          0.88,
+          -0.1,
+        );
         /* head group (can turn a little) */
         const headG = new THREE.Group();
         headG.position.set(0, 1.0, 0);
@@ -1196,7 +1405,14 @@
           w.scale.set(1.5, 1, 0.6);
           w.rotation.z = k * 0.5;
         });
-        add(new THREE.SphereGeometry(0.02, 8, 8), BWm, 0.085, 0.17, 0.035, headG);
+        add(
+          new THREE.SphereGeometry(0.02, 8, 8),
+          BWm,
+          0.085,
+          0.17,
+          0.035,
+          headG,
+        );
         /* sparkle that flashes when she appears */
         const gl = new THREE.Sprite(
           new THREE.SpriteMaterial({
@@ -1218,7 +1434,11 @@
         const t = $("toast");
         t.textContent = msg;
         gsap.killTweensOf(t);
-        gsap.fromTo(t, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.6 });
+        gsap.fromTo(
+          t,
+          { opacity: 0, y: -10 },
+          { opacity: 1, y: 0, duration: 0.6 },
+        );
         gsap.to(t, { opacity: 0, delay: 3.2, duration: 1 });
       }
       function summonGirl() {
@@ -1310,7 +1530,7 @@
           $("cn").textContent = "Next ›";
           $("cyes").style.display = "none";
           $("cx").textContent = "Close";
-          $("cm").textContent = BM[0];
+          setMsg(BM[0]);
           c.style.display = "grid";
           gsap.fromTo(
             "#card>div",
@@ -1532,6 +1752,17 @@
         const h = rc.intersectObjects(colG.children, false)[0];
         return h && h.instanceId !== undefined ? h.instanceId : -1;
       }
+      /* tap Saturn 3 times to open Saturn.html */
+      let satTaps = 0,
+        satLast = 0;
+      function hitSaturn(e) {
+        mv.set(
+          (e.clientX / innerWidth) * 2 - 1,
+          -(e.clientY / innerHeight) * 2 + 1,
+        );
+        rc.setFromCamera(mv, C);
+        return rc.intersectObjects([satBody, ring], false).length > 0;
+      }
       cv.addEventListener("pointerdown", (e) => {
         down = [e.clientX, e.clientY];
         drag = { x: e.clientX, y: e.clientY };
@@ -1539,9 +1770,19 @@
       });
       cv.addEventListener("pointerup", (e) => {
         drag = null;
-        if (seated) return;
         if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8)
           return;
+        if (hitSaturn(e)) {
+          const now = Date.now();
+          satTaps = now - satLast < 1500 ? satTaps + 1 : 1;
+          satLast = now;
+          if (satTaps === 3) {
+            satTaps = 0;
+            window.location.href = "Saturn.html#garden";
+          }
+          return;
+        }
+        if (seated) return;
         if (!boyOpen && hitBoy(e)) {
           /* after she has sat with him once, tapping him goes straight back to the bench view */
           if (girlHere) enterSeat();
@@ -1561,7 +1802,9 @@
           pitch = clamp(pitch + (e.clientY - drag.y) * 0.02, -1.5, 9);
           drag = { x: e.clientX, y: e.clientY };
           cv.style.cursor = "grabbing";
-        } else cv.style.cursor = hitMain(e) || hitBoy(e) ? "pointer" : "grab";
+        } else
+          cv.style.cursor =
+            hitMain(e) || hitBoy(e) || hitSaturn(e) ? "pointer" : "grab";
       });
       cv.addEventListener("wheel", (e) => {
         if (seated) {
@@ -1570,11 +1813,38 @@
         }
         zoom = clamp(zoom + e.deltaY * 0.001, 0.6, 1.4);
       });
+      /* messages fade in word by word instead of appearing all at once */
+      function setMsg(t) {
+        const el = $("cm"),
+          sp = [];
+        el.textContent = "";
+        t.split(" ").forEach((w, i, a) => {
+          const s = document.createElement("span");
+          s.textContent = w;
+          s.style.display = "inline-block";
+          s.style.opacity = 0;
+          el.appendChild(s);
+          sp.push(s);
+          if (i < a.length - 1) el.appendChild(document.createTextNode(" "));
+        });
+        gsap.fromTo(
+          sp,
+          { opacity: 0, y: 8, filter: "blur(4px)" },
+          {
+            opacity: 1,
+            y: 0,
+            filter: "blur(0px)",
+            duration: 0.7,
+            stagger: 0.09,
+            ease: "power2.out",
+          },
+        );
+      }
       function show(y) {
         $("card").classList.remove("boy");
         $("cn").style.display = "none";
         $("cy").textContent = y;
-        $("cm").textContent = CFG.messages[y] || "";
+        setMsg(CFG.messages[y] || "");
         const p = $("cp"),
           u = CFG.photos[y];
         p.style.display = u ? "block" : "none";
@@ -1596,15 +1866,17 @@
           return;
         }
         boyI++;
-        $("cm").textContent = BM[boyI];
+        setMsg(BM[boyI]);
         $("cn").textContent = "Next ›";
         gsap.fromTo("#cm", { opacity: 0 }, { opacity: 1, duration: 0.5 });
       };
       function askSit() {
         boyI = BM.length;
-        $("cm").textContent = girlHere
-          ? "Come, sit with me again and watch the garden for a while?"
-          : "Would you like to sit here with me for a moment, and enjoy the view?";
+        setMsg(
+          girlHere
+            ? "Come, sit with me again and watch the garden for a while?"
+            : "Would you like to sit here with me for a moment, and enjoy the view?",
+        );
         $("cn").style.display = "none";
         $("cyes").style.display = "inline-block";
         $("cx").textContent = "Maybe later";
@@ -1637,7 +1909,11 @@
         pinchD = 0;
         if (drag) {
           seatYaw -= (e.clientX - drag.x) * 0.006;
-          seatPitch = clamp(seatPitch + (e.clientY - drag.y) * 0.005, 0.03, 1.4);
+          seatPitch = clamp(
+            seatPitch + (e.clientY - drag.y) * 0.005,
+            0.03,
+            1.4,
+          );
           drag = { x: e.clientX, y: e.clientY };
           cv.style.cursor = "grabbing";
         } else cv.style.cursor = "grab";
@@ -1657,9 +1933,12 @@
         const k = 0.08;
         if (e.key === "ArrowLeft") seatYaw += k;
         else if (e.key === "ArrowRight") seatYaw -= k;
-        else if (e.key === "ArrowUp") seatPitch = clamp(seatPitch + k, 0.03, 1.4);
-        else if (e.key === "ArrowDown") seatPitch = clamp(seatPitch - k, 0.03, 1.4);
-        else if (e.key === "+" || e.key === "=") seatDistT = clamp(seatDistT * 0.85, 0.9, 16);
+        else if (e.key === "ArrowUp")
+          seatPitch = clamp(seatPitch + k, 0.03, 1.4);
+        else if (e.key === "ArrowDown")
+          seatPitch = clamp(seatPitch - k, 0.03, 1.4);
+        else if (e.key === "+" || e.key === "=")
+          seatDistT = clamp(seatDistT * 0.85, 0.9, 16);
         else if (e.key === "-") seatDistT = clamp(seatDistT * 1.18, 0.9, 16);
         else if (e.key === "Escape") exitSeat();
       });
@@ -1885,8 +2164,18 @@
           halo.material.opacity > 0 ? 0.55 + 0.35 * Math.sin(t * 2) : 0;
         drift(flies, t, 1);
         drift(dust, t * 0.5, 1.6);
-        boyG.userData.hint.material.opacity = (1 - vk.k) * (0.35 + 0.3 * Math.sin(t * 2.2));
-        if (girlHere) girlB.userData.head.rotation.y = -0.28 + Math.sin(t * 0.6) * 0.1;
+        satMat.uniforms.off.value = t * 0.004;
+        satWrap.rotation.y = Math.sin(t * 0.05) * 0.12;
+        saturn.rotation.y = t * 0.01;
+        titan.position.set(
+          Math.cos(t * 0.18) * 3.4,
+          0,
+          Math.sin(t * 0.18) * 3.4,
+        );
+        boyG.userData.hint.material.opacity =
+          (1 - vk.k) * (0.35 + 0.3 * Math.sin(t * 2.2));
+        if (girlHere)
+          girlB.userData.head.rotation.y = -0.28 + Math.sin(t * 0.6) * 0.1;
         boyG.userData.hint.position.y = 1.5 + Math.sin(t * 1.6) * 0.05;
         lotusL.forEach((o, i) => {
           o.position.y = o.userData.y + Math.sin(t * 1.1 + i) * 0.02;
@@ -1918,7 +2207,11 @@
           const ctr = seatWorld(),
             cp = Math.cos(seatPitch);
           seatTgt
-            .set(Math.sin(seatYaw) * cp, Math.sin(seatPitch), Math.cos(seatYaw) * cp)
+            .set(
+              Math.sin(seatYaw) * cp,
+              Math.sin(seatPitch),
+              Math.cos(seatYaw) * cp,
+            )
             .multiplyScalar(seatDist)
             .add(ctr);
           C.position.lerp(seatTgt, sk);
@@ -1932,6 +2225,11 @@
         }
         R.render(S, C);
       });
+    </script>
+    <script>
+      addEventListener("pageshow", () =>
+        parent.postMessage("page:garden", "*"),
+      );
     </script>
   </body>
 </html>
