@@ -170,7 +170,7 @@ function restartJourney() {
   $("giftLid").classList.remove("open");
   const giftHint = $("giftHint");
   giftHint.style.display = "";
-  giftHint.textContent = "Drag the ribbon to untie it, then tap the box";
+  giftHint.textContent = "Tap the bow to untie it, then tap the box";
   $("giftExplosion").style.display = "none";
   $("explosionContent").innerHTML = "";
   $("giftPlaceholder").style.display = "none";
@@ -977,8 +977,7 @@ function buildChapter4() {
   function startInteractiveCut() {
     if (STATE.cakeCut) return;
     const stage = $("cakeContainer");
-    candleHint.textContent =
-      "Drag the knife DOWN on the cake to cut the first line";
+    candleHint.textContent = "Drag the knife DOWN on the cake to cut the first line";
     showToast("Now cut the cake! Drag down on the cake");
     Cake3D.beginCutting({
       onStep(n) {
@@ -1460,7 +1459,8 @@ function setupGiftInteraction() {
   const closingSection = $("closingSection");
 
   // Step 1: Tap bow to untie ribbon
-  giftBow.addEventListener("click", function () {
+  giftBow.addEventListener("click", function (e) {
+    e.stopPropagation();
     if (STATE.giftRibbonRemoved) return;
     STATE.giftRibbonRemoved = true;
     giftBow.classList.add("removed");
@@ -1487,7 +1487,7 @@ function setupGiftInteraction() {
 
       setTimeout(() => {
         explosion.style.display = "block";
-        launchGiftExplosion();
+        // emoji burst removed, confetti only
         launchConfettiBurst(giftBox);
 
         setTimeout(() => {
@@ -2134,3 +2134,35 @@ function initPerfGuards() {
     document.body.classList.toggle("tab-hidden", document.hidden);
   });
 }
+
+/* ===== Small fireflies on the letter page and the last page ===== */
+(function () {
+  function addFireflies(host, count) {
+    if (!host) return;
+    const layer = document.createElement("div");
+    layer.className = "ffly-layer";
+    layer.setAttribute("aria-hidden", "true");
+    const rand = (min, max) => Math.random() * (max - min) + min;
+    for (let i = 0; i < count; i++) {
+      const f = document.createElement("span");
+      f.className = "ffly";
+      f.style.left = rand(3, 97) + "%";
+      f.style.top = rand(4, 96) + "%";
+      const vars = {
+        "--s": rand(2, 4) + "px",
+        "--t": rand(7, 14) + "s",
+        "--g": rand(1.8, 4) + "s",
+        "--d": -rand(0, 8) + "s",
+        "--x1": rand(-45, 45) + "px",
+        "--y1": rand(-55, 35) + "px",
+        "--x2": rand(-45, 45) + "px",
+        "--y2": rand(-35, 55) + "px",
+      };
+      for (const key in vars) f.style.setProperty(key, vars[key]);
+      layer.appendChild(f);
+    }
+    host.appendChild(layer);
+  }
+  addFireflies(document.querySelector("#ch1 .ch1-bg"), 24);
+  addFireflies(document.getElementById("finale"), 30);
+})();
