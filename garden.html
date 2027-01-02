@@ -381,7 +381,7 @@
             "varying float y;void main(){vec3 h=vec3(.06,.12,.3),m=vec3(.025,.04,.16),t=vec3(.005,.01,.06);vec3 c=mix(h,m,smoothstep(0.,.3,y));c=mix(c,t,smoothstep(.25,.8,y));gl_FragColor=vec4(c,1.);}",
         }),
       );
-      sky.renderOrder = -2;
+      sky.renderOrder = 2; // draw after solid objects so hidden sky pixels are skipped
       S.add(sky);
       const sp = [];
       for (let i = 0; i < 500; i++) {
@@ -878,7 +878,7 @@
         const pos = [],
           col = [],
           idx = [],
-          SEG = 5,
+          SEG = 3,
           BL = 6;
         let vi = 0;
         for (let b = 0; b < BL; b++) {
@@ -1128,6 +1128,7 @@
       );
       water.rotation.x = -Math.PI / 2;
       water.position.y = -0.5;
+      water.renderOrder = 1; // draw after the island, before the sky
       S.add(water);
       {
         const LPN = 26,

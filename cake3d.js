@@ -1636,7 +1636,15 @@
       e.preventDefault();
     });
     el.style.cursor = ROTATE ? "grab" : "default";
-    el.style.touchAction = "none";
+    // let a finger scroll the page, except while cutting or swiping a lit candle
+    el.style.touchAction = "pan-y";
+    el.addEventListener(
+      "touchmove",
+      function (e) {
+        if (mode === "cut" || (mode === "candle" && S.lit)) e.preventDefault();
+      },
+      { passive: false },
+    );
   }
 
   /* ---------- public API ---------- */
